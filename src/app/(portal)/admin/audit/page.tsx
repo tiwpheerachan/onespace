@@ -17,9 +17,29 @@ const iconFor = (action: string) => {
   return ScrollText;
 };
 
+/** Seconds → "1 ชม. 5 นาที" style, short and locale-aware enough for a chip. */
+const duration = (sec: number, locale: string) => {
+  const lang = locale.slice(0, 2); // "th-TH" → "th"
+  const u = lang === "th" ? ["ชม.", "นาที", "วินาที"] : lang === "zh" ? ["小时", "分钟", "秒"] : ["h", "m", "s"];
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const sep = lang === "th" ? " " : "";
+  const parts = [h && `${h}${sep}${u[0]}`, m && `${m}${sep}${u[1]}`, !h && s && `${s}${sep}${u[2]}`].filter(Boolean);
+  return parts.length ? parts.join(" ") : `0${sep}${u[2]}`;
+};
+
 export default function AuditPage() {
   const { t, locale } = usePrefs();
   const { audit } = usePortal();
+
+  // Readable label for an action code; the raw code stays in the tooltip for whoever needs it.
+  // Unknown codes fall through as-is rather than hiding what happened.
+  const label = (action: string) => {
+    if (action.startsWith("app.usage:")) {
+      const sec = parseInt(action.slice("app.usage:".length), 10) || 0;
+      return t.audit.usage.replace("{d}", duration(sec, locale));
+    }
+    return t.audit.actions[action] ?? action;
+  };
 
   return (
     <>
@@ -47,9 +67,12 @@ export default function AuditPage() {
                   <div className="min-w-0 flex-1 pb-1">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className="text-[13.5px] font-semibold text-ink">{entry.actor}</span>
-                      <code className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[11.5px] text-brand-700 dark:text-brand-300">
-                        {entry.action}
-                      </code>
+                      <span
+                        title={entry.action}
+                        className="rounded-md bg-canvas px-1.5 py-0.5 text-[11.5px] font-medium text-brand-700 dark:text-brand-300"
+                      >
+                        {label(entry.action)}
+                      </span>
                       <span className="truncate text-[12.5px] text-ink-soft">{entry.target}</span>
                     </div>
                     <p className="mt-1 text-[11.5px] text-ink-mute">
